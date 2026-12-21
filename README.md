@@ -1,4 +1,5 @@
-![Uploading Snapshot.png…]()
+<img width="1919" height="1079" alt="Snapshot" src="https://github.com/user-attachments/assets/56a846c7-2ce9-4381-9b7f-ae76ebdeebbc" />
+
 # nhai-dau-deadline
 Nơi giúp sinh viên HAU xả tức khi bài quá nhiều
 
