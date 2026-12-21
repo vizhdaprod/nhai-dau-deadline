@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Máy Nhai Deadline</title>
+
+    <!-- Google Font: Be Vietnam Pro (hiển thị tiếng Việt chuẩn, không lỗi font) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas để chụp nguyên cụm nhân vật + tờ Note thành file PNG Sticker sắc nét -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Be Vietnam Pro"', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Be Vietnam Pro', sans-serif;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Hiệu ứng rung toàn màn hình khi bật mức NÁT */
+        body.chaos-mode {
+            background: radial-gradient(circle at center, #fee2e2 0%, #fecaca 55%, #fca5a5 100%) !important;
+            animation: screenShake 0.14s infinite;
+        }
+
+        @keyframes screenShake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(-3px, 2px) rotate(-0.3deg); }
+            50% { transform: translate(3px, -2px) rotate(0.3deg); }
+            75% { transform: translate(-2px, -3px) rotate(-0.2deg); }
+            100% { transform: translate(2px, 2px) rotate(0.2deg); }
+        }
+
+        body.chaos-mode .app-title {
+            color: #991b1b !important;
+            text-shadow: 3px 0 #ef4444, -3px 0 #06b6d4;
+        }
+
+        /* Màn hình Opening ẩn mượt */
+        #welcomeScreen.hidden-screen {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+            transform: scale(1.03);
+        }
+
+        /* Chế độ tách nền Sticker cho nhân vật chính */
+        /* Chế độ tách nền Sticker động (không còn cắt cố định theo hình con tuất cũ) */
+        .dog-stage.sticker-mode .dog-img {
+            clip-path: none;
+            border-radius: 0;
+            border: none;
+            box-shadow: none;
+        }
+
+        .dog-stage.sticker-mode .dog-visual {
+            filter:
+                drop-shadow(5px 0 0 #ffffff)
+                drop-shadow(-5px 0 0 #ffffff)
+                drop-shadow(0 5px 0 #ffffff)
+                drop-shadow(0 -5px 0 #ffffff)
+                drop-shadow(0 18px 28px rgba(2, 132, 199, 0.22));
+        }
+
+        .dog-stage.normal-mode .dog-img {
+            clip-path: none;
+            border-radius: 1.5rem;
+            border: 6px solid #ffffff;
+            box-shadow: 0 18px 34px rgba(2, 132, 199, 0.16);
+        }
+
+        /* Nền dòng kẻ giấy Note */
+        .paper-lined {
+            background-image: repeating-linear-gradient(
+                transparent,
+                transparent 20px,
+                rgba(56, 189, 248, 0.16) 21px
+            );
+        }
+
+        /* 4 mức độ rung lắc */
+        .shake-off {
+            animation: none;
+        }
+
+        .shake-mild {
+            animation: wiggleMild 1.15s ease-in-out infinite;
+        }
+
+        @keyframes wiggleMild {
+            0%, 100% { transform: rotate(-2.5deg) translateY(0); }
+            50% { transform: rotate(2.5deg) translateY(-6px) scale(1.015); }
+        }
+
+        .shake-medium {
+            animation: wiggleMedium 0.26s ease-in-out infinite;
+        }
+
+        @keyframes wiggleMedium {
+            0%   { transform: translate(0, 0) rotate(0deg) scale(1.02); }
+            20%  { transform: translate(-7px, -5px) rotate(-4deg) scale(1.05); }
+            40%  { transform: translate(8px, 4px) rotate(4deg) scale(0.99); }
+            60%  { transform: translate(-6px, 7px) rotate(-3deg) scale(1.04); }
+            80%  { transform: translate(7px, -6px) rotate(5deg) scale(1.02); }
+            100% { transform: translate(0, 0) rotate(0deg) scale(1.02); }
+        }
+
+        .shake-nat {
+            animation: wiggleNat 0.065s linear infinite;
+            filter: drop-shadow(-8px 0 0 rgba(255, 0, 68, 0.78)) drop-shadow(8px 0 0 rgba(0, 238, 255, 0.78)) contrast(1.15);
+        }
+
+        @keyframes wiggleNat {
+            0%   { transform: translate(14px, 10px) rotate(7deg) scale(1.09); }
+            15%  { transform: translate(-18px, -12px) rotate(-9deg) scale(1.03); }
+            30%  { transform: translate(-20px, 14px) rotate(10deg) scale(1.12); }
+            45%  { transform: translate(19px, -15px) rotate(-7deg) scale(1.05); }
+            60%  { transform: translate(-14px, -18px) rotate(9deg) scale(1.1); }
+            75%  { transform: translate(20px, 12px) rotate(-10deg) scale(1.02); }
+            90%  { transform: translate(-12px, 16px) rotate(6deg) scale(1.13); }
+            100% { transform: translate(14px, 10px) rotate(7deg) scale(1.09); }
+        }
+
+        /* Rung dòng trạng thái mức NÁT */
+        .status-nat {
+            animation: statusShake 0.09s infinite alternate;
+        }
+
+        @keyframes statusShake {
+            0% { transform: translate(-3px, -2px) rotate(-2deg) scale(1.02); }
+            100% { transform: translate(3px, 2px) rotate(2deg) scale(1.05); }
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-sky-50 via-white to-sky-100 text-slate-800 antialiased transition-colors duration-300">
+
+    <!-- Toast thông báo (thay thế alert) -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 -translate-y-4 opacity-0 pointer-events-none z-[1200] bg-slate-900 text-white text-sm font-semibold px-5 py-2.5 rounded-full shadow-xl transition-all duration-200">
+        Đã cập nhật!
+    </div>
+
+    <!-- =========================================================
+         1. TRANG OPENING (WELCOME SCREEN)
+         ========================================================= -->
+    <div id="welcomeScreen" class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-sky-100 via-white to-sky-200/80 p-4 sm:p-6 transition-all duration-300 overflow-y-auto">
+        <div class="w-full max-w-2xl bg-white/95 backdrop-blur rounded-3xl shadow-2xl border border-sky-200 p-6 sm:p-9 my-auto text-center">
+            
+            <!-- Logo Đại học Kiến Trúc Hà Nội (PNG gốc sạch sẽ) -->
+            <div class="mb-5 flex flex-col items-center justify-center">
+                <img
+                    id="hauLogoImg"
+                    src="images_2.png"
+                    onerror="this.onerror=null; this.src='https://placehold.co/240x240/E0F2FE/0284C7?text=HAU';"
+                    alt="Logo Đại học Kiến Trúc Hà Nội"
+                    class="w-28 h-28 object-contain mx-auto rounded-2xl"
+                >
+            </div>
+
+            <!-- Tiêu đề -->
+            <h1 class="text-3xl sm:text-4xl font-black tracking-tight text-sky-700 mb-2">
+                MÁY NHAI DEADLINE
+            </h1>
+
+            <!-- Dòng phụ nổi bật -->
+            <p class="inline-block px-4 py-1.5 rounded-full bg-sky-50 border border-sky-200 text-sky-700 font-bold text-sm sm:text-base mb-5">
+                Nơi giúp sinh viên HAU xả tức khi bài quá nhiều
+            </p>
+            <div class="mb-5">
+                <a
+                    href="https://instagram.com/22vizh"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition active:scale-95"
+                >
+                    💬 Inbox để yêu cầu thêm tính năng/hỗ trợ
+                </a>
+            </div>
+
+            <!-- Nội dung giới thiệu chi tiết -->
+            <div class="text-left space-y-3 text-slate-600 text-sm sm:text-[15px] leading-relaxed bg-sky-50/70 border border-sky-100 rounded-2xl p-4 sm:p-5 max-h-[42vh] overflow-y-auto">
+                <p class="font-semibold text-slate-800">
+                    OKAY, xin chào toàn thể anh em sinh viên khoa Nội Thất DH Kiến Trúc Hà Nội, nơi giang hồ hiểm ác dạy ta rút ruột công trình
+                </p>
+                <p>
+                    Trang web này là Vibe Code có 1 ít sự hỗ trợ từ Gemini, thiếu sót gì thì anh em gửi Pull Requests để tôi update nhé, hoặc anh em có thể clone project về nghịch cũng được
+                </p>
+                <p>
+                    Anyways, dạo gần đây khá nhiều anh em bức xúc vì deadline quá nhiều mà thời gian thì quá ít nên nay tôi ra mắt <strong class="text-sky-700">MÁY NHAI DEADLINE</strong>, nơi anh em có thể tuỳ ý thêm tên, ảnh giảng viên anh em muốn xả tức Hiện tại mới chỉ làm cho khoa nội thất, còn muốn góp ý thì gửi Request nhé
+                </p>
+                <p class="border-l-4 border-sky-400 pl-3 font-medium text-slate-700">
+                    Ở đây sẽ có 2 mục chọn ảnh, mục 1 là anh em chọn ảnh để dán lên tờ Note
+                </p>
+                <p class="border-l-4 border-blue-500 pl-3 font-medium text-slate-700">
+                    Mục 2 là sẽ để anh em dán bất kì ảnh gì anh em thích, xong xuôi thì bật ngay cái Quay màn hình lên và tận hưởng thôi
+                </p>
+            </div>
+
+            <!-- Nút Tiếp tục -->
+            <button
+                type="button"
+                onclick="enterApp()"
+                class="mt-6 w-full sm:w-auto sm:min-w-[240px] px-8 py-3.5 rounded-2xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white font-extrabold text-base sm:text-lg shadow-lg shadow-sky-500/30 active:translate-y-0.5 transition-all cursor-pointer"
+            >
+                Tiếp tục ➜
+            </button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         2. GIAO DIỆN CHÍNH (MAIN APP)
+         ========================================================= -->
+    <main class="max-w-4xl mx-auto px-4 py-6 sm:py-9 flex flex-col items-center gap-6">
+        
+        <!-- Header -->
+        <header class="text-center space-y-2">
+            <h1 class="app-title text-3xl sm:text-5xl font-black tracking-tight text-sky-700 transition-all">
+                MÁY NHAI DEADLINE
+            </h1>
+            <p class="inline-block px-4 py-1.5 rounded-full bg-white/90 border border-sky-200 text-sky-700 font-semibold text-xs sm:text-sm shadow-sm">
+                Nơi giúp sinh viên HAU xả tức khi bài quá nhiều
+            </p>
+            <div class="pt-1">
+                <a
+                    href="https://instagram.com/22vizh"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-600 hover:to-blue-700 text-white text-xs sm:text-sm font-bold shadow-sm transition active:scale-95"
+                >
+                    💬 Inbox để yêu cầu thêm tính năng/hỗ trợ
+                </a>
+            </div>
+        </header>
+
+        <!-- Sân khấu nhân vật chính & tờ giấy Note -->
+        <section class="w-full flex flex-col items-center pt-2 pb-1">
+            <div
+                id="dogStage"
+                class="dog-stage normal-mode shake-off relative w-[82vw] max-w-[380px] aspect-square flex items-center justify-center cursor-pointer select-none"
+                title="Nhấn vào nhân vật để đổi nhanh mức độ rung!"
+            >
+                <div class="dog-visual relative w-full h-full">
+                    <img
+                        id="dogImg"
+                        src="176889891825598867889.jpeg"
+                        onerror="this.src='https://placehold.co/600x600/BAE6FD/0369A1?text=M%C3%A1y+Nhai+Deadline'"
+                        alt="Hình ảnh nhân vật chính"
+                        class="dog-img w-full h-full object-cover block transition-all duration-200"
+                        draggable="false"
+                    >
+                </div>
+
+                <!-- Tờ giấy Note bị ngậm ngay trước miệng -->
+                <div class="paper-lined absolute left-[52%] bottom-[3%] -translate-x-1/2 -rotate-3 w-[68%] max-w-[265px] bg-white border-2 border-sky-200 rounded-xl p-2.5 sm:p-3 shadow-xl z-20 text-left">
+                    <div class="absolute -top-1.5 left-1/2 -translate-x-1/2 w-11 h-2.5 bg-sky-500/80 rounded-full"></div>
+                    
+                    <div class="flex items-start justify-between gap-2 border-b border-dashed border-sky-300 pb-1.5 mb-1.5">
+                        <div class="min-w-0 flex-1">
+                            <div class="text-[9.5px] font-black tracking-wider text-sky-600 uppercase">📄 DEADLINE NOTE</div>
+                            <div id="paperSubject" class="text-xs font-extrabold text-slate-900 leading-tight mt-0.5 break-words">Hình học hoạ hình</div>
+                        </div>
+                        <div id="paperImgWrap" class="hidden relative shrink-0">
+                            <img id="paperAttachment" src="" alt="Ảnh trên Note" class="w-11 h-11 sm:w-12 sm:h-12 object-cover rounded-lg border-2 border-white shadow">
+                            <button
+                                type="button"
+                                onclick="removePaperImage(event)"
+                                title="Xóa ảnh"
+                                class="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-red-600 hover:bg-red-700 text-white text-[10px] font-bold flex items-center justify-center border border-white shadow cursor-pointer"
+                            >✕</button>
+                        </div>
+                    </div>
+
+                    <div class="text-[11px] font-bold text-sky-800 mb-1 break-words">
+                        <span class="text-slate-500 font-semibold">GV: </span>
+                        <span id="paperTeacher">Nguyễn Thị Vân</span>
+                    </div>
+                    <div id="paperNote" class="text-[11.5px] font-semibold text-slate-700 leading-snug whitespace-pre-wrap break-words max-h-16 overflow-hidden">Nhai nát deadline này đi!!!</div>
+                </div>
+            </div>
+
+            <!-- Dòng trạng thái -->
+            <div id="statusBadge" class="mt-5 inline-flex items-center justify-center px-5 py-2.5 rounded-full text-sm sm:text-base font-extrabold bg-white border border-sky-200 text-slate-600 shadow-sm text-center transition-all">
+                Đang nghỉ ngơi, chưa nhai deadline
+            </div>
+
+            <!-- Thanh công cụ nhanh -->
+            <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                <button
+                    type="button"
+                    id="btnSound"
+                    onclick="toggleSound()"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition cursor-pointer"
+                >
+                    🔇 Âm thanh: TẮT
+                </button>
+                <button
+                    type="button"
+                    id="btnDownloadSticker"
+                    onclick="downloadSticker()"
+                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-500 border border-sky-600 text-white hover:bg-sky-600 shadow-sm transition active:scale-95 cursor-pointer"
+                >
+                    📥 Tải Stickers
+                </button>
+            </div>
+        </section>
+
+        <!-- Bảng tùy chỉnh nội dung tờ Note & chọn ảnh -->
+        <section class="w-full max-w-2xl bg-white/90 backdrop-blur rounded-3xl shadow-lg border border-sky-200 p-5 sm:p-6 space-y-4">
+            <!-- Hàng nút chọn cường độ nhai (Tắt / Nhẹ / Vừa / NÁT) -->
+            <div>
+                <div class="text-xs font-extrabold uppercase tracking-wider text-sky-700 mb-2">
+                    Cường độ nhai deadline
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <button
+                        type="button"
+                        id="btn-off"
+                        onclick="setShake('off')"
+                        class="shake-btn py-2.5 px-3 rounded-xl text-sm font-extrabold border-2 transition cursor-pointer bg-slate-800 border-slate-900 text-white shadow-sm"
+                    >
+                        😴 Tắt
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-mild"
+                        onclick="setShake('mild')"
+                        class="shake-btn py-2.5 px-3 rounded-xl text-sm font-extrabold border-2 transition cursor-pointer bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100"
+                    >
+                        🐶 Nhẹ
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-medium"
+                        onclick="setShake('medium')"
+                        class="shake-btn py-2.5 px-3 rounded-xl text-sm font-extrabold border-2 transition cursor-pointer bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100"
+                    >
+                        🔥 Vừa
+                    </button>
+                    <button
+                        type="button"
+                        id="btn-nat"
+                        onclick="setShake('nat')"
+                        class="shake-btn py-2.5 px-3 rounded-xl text-sm font-extrabold border-2 transition cursor-pointer bg-red-50 border-red-200 text-red-700 hover:bg-red-100"
+                    >
+                        💀 NÁT
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2 Drop-down box & ô ghi chú lên tờ Note -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-sky-100">
+                <div>
+                    <label for="teacherSelect" class="block text-xs font-extrabold uppercase tracking-wider text-sky-700 mb-1.5">
+                        Chọn giảng viên
+                    </label>
+                    <select
+                        id="teacherSelect"
+                        onchange="handleTeacherChange()"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-sky-50/70 border border-sky-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer"
+                    >
+                        <option value="Nguyễn Thị Vân">Nguyễn Thị Vân</option>
+                        <option value="custom">Khác (tự nhập tên muốn nhai đầu...)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label for="subjectSelect" class="block text-xs font-extrabold uppercase tracking-wider text-sky-700 mb-1.5">
+                        Chọn môn
+                    </label>
+                    <select
+                        id="subjectSelect"
+                        onchange="updatePaper()"
+                        class="w-full px-3.5 py-2.5 rounded-xl bg-sky-50/70 border border-sky-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 cursor-pointer"
+                    >
+                        <option value="Hình học hoạ hình">Hình học hoạ hình</option>
+                        <option value="Hình hoạ 1">Hình hoạ 1</option>
+                        <option value="Hình học hoạ hình và vẽ kĩ thuật">Hình học hoạ hình và vẽ kĩ thuật</option>
+                        <option value="Design thị giác">Design thị giác</option>
+                        <option value="Nhập môn nội thất">Nhập môn nội thất</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="customTeacherWrap" class="hidden">
+                <label for="customTeacherInput" class="block text-xs font-extrabold uppercase tracking-wider text-sky-700 mb-1.5">
+                    Nhập tên người muốn nhai đầu
+                </label>
+                <input
+                    id="customTeacherInput"
+                    type="text"
+                    oninput="updatePaper()"
+                    placeholder="Gõ tên vào đây..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-white border border-sky-300 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                >
+            </div>
+
+            <div>
+                <label for="noteInput" class="block text-xs font-extrabold uppercase tracking-wider text-sky-700 mb-1.5">
+                    Ghi gì lên tờ Note?
+                </label>
+                <textarea
+                    id="noteInput"
+                    rows="2"
+                    oninput="updatePaper()"
+                    placeholder="Nhập nội dung deadline hoặc lời trăn trối..."
+                    class="w-full px-3.5 py-2.5 rounded-xl bg-sky-50/70 border border-sky-200 text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-sky-400 resize-none"
+                >Nhai nát deadline này đi!!!</textarea>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-sky-100">
+                <!-- Mục 1: Ảnh dán lên tờ Note -->
+                <div class="bg-sky-50/60 border border-sky-100 rounded-2xl p-3.5">
+                    <div class="text-xs font-extrabold text-sky-800 mb-2">
+                        Mục 1: Ảnh dán lên tờ Note (nếu có)
+                    </div>
+                    <input
+                        id="paperUploader"
+                        type="file"
+                        accept="image/*"
+                        onchange="handlePaperImageUpload(event)"
+                        class="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-sky-500 file:text-white hover:file:bg-sky-600 file:cursor-pointer"
+                    >
+                </div>
+
+                <!-- Mục 2: Thay ảnh nhân vật chính -->
+                <div class="bg-sky-50/60 border border-sky-100 rounded-2xl p-3.5">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="text-xs font-extrabold text-sky-800">
+                            Mục 2: Thay ảnh nhân vật chính
+                        </span>
+                        <button
+                            type="button"
+                            onclick="resetDogImage()"
+                            class="text-[11px] font-bold text-sky-600 hover:text-sky-800 underline cursor-pointer shrink-0"
+                        >
+                            Ảnh gốc
+                        </button>
+                    </div>
+                    <input
+                        id="dogUploader"
+                        type="file"
+                        accept="image/*"
+                        onchange="handleDogUpload(event)"
+                        class="block w-full text-xs text-slate-600 file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-600 file:text-white hover:file:bg-blue-700 file:cursor-pointer"
+                    >
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        /* =========================================================
+           TRẠNG THÁI & THAM CHIẾU DOM
+           ========================================================= */
+        const DEFAULT_DOG_SRC = '176889891825598867889.jpeg';
+        let rawDogSrc = DEFAULT_DOG_SRC;
+        let currentLevel = 'off';
+        let soundOn = false;
+        let audioCtx = null;
+        let soundTimer = null;
+
+        const dogStage = document.getElementById('dogStage');
+        const dogImg = document.getElementById('dogImg');
+        const statusBadge = document.getElementById('statusBadge');
+        const btnSound = document.getElementById('btnSound');
+        const welcomeScreen = document.getElementById('welcomeScreen');
+        const toastEl = document.getElementById('toast');
+        const paperSubject = document.getElementById('paperSubject');
+        const paperTeacher = document.getElementById('paperTeacher');
+        const paperNote = document.getElementById('paperNote');
+        const paperImgWrap = document.getElementById('paperImgWrap');
+        const paperAttachment = document.getElementById('paperAttachment');
+        const teacherSelect = document.getElementById('teacherSelect');
+        const subjectSelect = document.getElementById('subjectSelect');
+        const customTeacherWrap = document.getElementById('customTeacherWrap');
+        const customTeacherInput = document.getElementById('customTeacherInput');
+        const noteInput = document.getElementById('noteInput');
+
+        /* Ẩn màn hình chào mừng và vào trang chính */
+        function enterApp() {
+            if (welcomeScreen) {
+                welcomeScreen.classList.add('hidden-screen');
+            }
+        }
+
+        /* Hiển thị thông báo toast ngắn gọn */
+        let toastTimer = null;
+        function showToast(msg) {
+            if (!toastEl) return;
+            toastEl.textContent = msg;
+            toastEl.classList.remove('opacity-0', '-translate-y-4');
+            toastEl.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toastEl.classList.remove('opacity-100', 'translate-y-0');
+                toastEl.classList.add('opacity-0', '-translate-y-4');
+            }, 2200);
+        }
+
+        /* Chuyển đổi mức độ rung lắc (off / mild / medium / nat) */
+        const SHAKE_LEVELS = ['off', 'mild', 'medium', 'nat'];
+        function setShake(level) {
+            currentLevel = level;
+            dogStage.classList.remove('shake-off', 'shake-mild', 'shake-medium', 'shake-nat');
+            dogStage.classList.add('shake-' + level);
+
+            document.body.classList.toggle('chaos-mode', level === 'nat');
+            statusBadge.classList.remove('status-nat', 'text-red-700', 'bg-red-100', 'border-red-300', 'text-slate-600', 'bg-white', 'border-sky-200', 'text-sky-700', 'bg-sky-50', 'text-amber-700', 'bg-amber-50', 'border-amber-300');
+
+            // Cập nhật trạng thái nổi bật cho 4 nút cường độ nhai
+            const btnStyles = {
+                off: ['bg-slate-800 border-slate-900 text-white shadow-md scale-[1.02]', 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'],
+                mild: ['bg-sky-500 border-sky-600 text-white shadow-md scale-[1.02]', 'bg-sky-50 border-sky-200 text-sky-700 hover:bg-sky-100'],
+                medium: ['bg-amber-500 border-amber-600 text-white shadow-md scale-[1.02]', 'bg-amber-50 border-amber-200 text-amber-700 hover:bg-amber-100'],
+                nat: ['bg-red-600 border-red-700 text-white shadow-md scale-[1.02]', 'bg-red-50 border-red-200 text-red-700 hover:bg-red-100']
+            };
+            SHAKE_LEVELS.forEach(lvl => {
+                const btn = document.getElementById('btn-' + lvl);
+                if (!btn) return;
+                btn.className = 'shake-btn py-2.5 px-3 rounded-xl text-sm font-extrabold border-2 transition cursor-pointer ' + (lvl === level ? btnStyles[lvl][0] : btnStyles[lvl][1]);
+            });
+
+            if (level === 'off') {
+                statusBadge.textContent = 'Đang nghỉ ngơi, chưa nhai deadline';
+                statusBadge.classList.add('bg-white', 'border-sky-200', 'text-slate-600');
+            } else if (level === 'mild') {
+                statusBadge.textContent = 'ờm thôi làm 1 tí cũng được';
+                statusBadge.classList.add('bg-sky-50', 'border-sky-200', 'text-sky-700');
+            } else if (level === 'medium') {
+                statusBadge.textContent = 'Tao bắt đầu bực rồi nha';
+                statusBadge.classList.add('bg-amber-50', 'border-amber-300', 'text-amber-700');
+            } else if (level === 'nat') {
+                statusBadge.textContent = 'Môn lz cút khỏi đời bố';
+                statusBadge.classList.add('status-nat', 'bg-red-100', 'border-red-300', 'text-red-700');
+            }
+
+            updateSound();
+        }
+
+        /* Nhấn trực tiếp vào mặt nhân vật để đổi nhanh mức rung */
+        if (dogStage) {
+            dogStage.addEventListener('click', () => {
+                const nextIdx = (SHAKE_LEVELS.indexOf(currentLevel) + 1) % SHAKE_LEVELS.length;
+                setShake(SHAKE_LEVELS[nextIdx]);
+            });
+        }
+
+        /* Bật / tắt tách nền sticker động theo ảnh */
+        function toggleCutout() {
+            isCutout = !isCutout;
+            dogStage.classList.toggle('sticker-mode', isCutout);
+            dogStage.classList.toggle('normal-mode', !isCutout);
+            cutoutControls.classList.toggle('hidden', !isCutout);
+            btnCutout.textContent = isCutout ? '✂️ Tách nền: BẬT' : '✂️ Tách nền: TẮT';
+            btnCutout.className = isCutout
+                ? 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-100 border border-sky-300 text-sky-800 hover:bg-sky-200/70 transition cursor-pointer'
+                : 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition cursor-pointer';
+
+            if (isCutout) {
+                applyDynamicCutout(rawDogSrc, cutoutTolerance);
+                showToast('Đã bật tách nền theo ảnh!');
+            } else {
+                dogImg.src = rawDogSrc;
+                showToast('Đã hiển thị ảnh gốc');
+            }
+        }
+
+        /* Chỉnh độ nhạy tách nền trực tiếp */
+        let cutoutDebounce = null;
+        function handleThresholdChange(val) {
+            cutoutTolerance = parseInt(val, 10);
+            thresholdVal.textContent = val;
+            if (!isCutout) return;
+            clearTimeout(cutoutDebounce);
+            cutoutDebounce = setTimeout(() => {
+                applyDynamicCutout(rawDogSrc, cutoutTolerance);
+            }, 60);
+        }
+
+        /* Tự động tách nền dựa trên màu viền 4 góc của ảnh bằng Canvas (Flood-fill) */
+        function applyDynamicCutout(src, tolerance) {
+            const tempImg = new Image();
+            tempImg.crossOrigin = 'anonymous';
+            tempImg.onload = function() {
+                try {
+                    const maxDim = 480;
+                    let w = tempImg.naturalWidth || 400;
+                    let h = tempImg.naturalHeight || 400;
+                    if (w > maxDim || h > maxDim) {
+                        const ratio = Math.min(maxDim / w, maxDim / h);
+                        w = Math.round(w * ratio);
+                        h = Math.round(h * ratio);
+                    }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+                    ctx.drawImage(tempImg, 0, 0, w, h);
+
+                    const imgData = ctx.getImageData(0, 0, w, h);
+                    const data = imgData.data;
+
+                    // Nếu ảnh PNG đã có nền trong suốt sẵn ở các góc thì giữ nguyên
+                    const cornerCoords = [
+                        [0, 0], [w - 1, 0], [0, h - 1], [w - 1, h - 1]
+                    ];
+                    const hasTransparency = cornerCoords.some(([x, y]) => data[(y * w + x) * 4 + 3] < 200);
+                    if (hasTransparency) {
+                        dogImg.src = src;
+                        return;
+                    }
+
+                    // Lấy màu nền trung bình từ 4 góc ảnh
+                    let bgR = 0, bgG = 0, bgB = 0;
+                    cornerCoords.forEach(([x, y]) => {
+                        const idx = (y * w + x) * 4;
+                        bgR += data[idx];
+                        bgG += data[idx + 1];
+                        bgB += data[idx + 2];
+                    });
+                    bgR /= 4; bgG /= 4; bgB /= 4;
+
+                    // Flood-fill từ 4 cạnh viền vào trong để chỉ xóa nền, không làm thủng chi tiết bên trong nhân vật
+                    const visited = new Uint8Array(w * h);
+                    const queue = [];
+
+                    for (let x = 0; x < w; x++) {
+                        queue.push(x, (h - 1) * w + x);
+                    }
+                    for (let y = 1; y < h - 1; y++) {
+                        queue.push(y * w, y * w + (w - 1));
+                    }
+
+                    const tolSq = tolerance * tolerance * 3;
+                    let head = 0;
+
+                    while (head < queue.length) {
+                        const p = queue[head++];
+                        if (visited[p]) continue;
+                        visited[p] = 1;
+
+                        const idx = p * 4;
+                        const dr = data[idx] - bgR;
+                        const dg = data[idx + 1] - bgG;
+                        const db = data[idx + 2] - bgB;
+                        const distSq = dr * dr + dg * dg + db * db;
+
+                        if (distSq <= tolSq) {
+                            // Làm mượt nhẹ viền ngoài
+                            const softRatio = distSq / tolSq;
+                            data[idx + 3] = softRatio > 0.78 ? Math.round(((softRatio - 0.78) / 0.22) * 255) : 0;
+
+                            const x = p % w;
+                            const y = (p - x) / w;
+                            if (x > 0 && !visited[p - 1]) queue.push(p - 1);
+                            if (x < w - 1 && !visited[p + 1]) queue.push(p + 1);
+                            if (y > 0 && !visited[p - w]) queue.push(p - w);
+                            if (y < h - 1 && !visited[p + w]) queue.push(p + w);
+                        }
+                    }
+
+                    ctx.putImageData(imgData, 0, 0);
+                    dogImg.src = canvas.toDataURL('image/png');
+                } catch (err) {
+                    // Fallback nếu trình duyệt chặn đọc pixel (CORS file local)
+                    dogImg.src = src;
+                }
+            };
+            tempImg.onerror = function() {
+                dogImg.src = src;
+            };
+            tempImg.src = src;
+        }
+
+        /* Mục 2: Thay ảnh nhân vật chính */
+        function handleDogUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                rawDogSrc = e.target.result;
+                dogImg.src = rawDogSrc;
+                showToast('Đã thay ảnh mới!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /* Khôi phục ảnh con tuất gốc */
+        function resetDogImage() {
+            rawDogSrc = DEFAULT_DOG_SRC;
+            document.getElementById('dogUploader').value = '';
+            dogImg.src = rawDogSrc;
+            showToast('Đã khôi phục ảnh gốc!');
+        }
+
+        /* Xử lý drop-down Giảng viên */
+        function handleTeacherChange() {
+            const isCustom = teacherSelect.value === 'custom';
+            customTeacherWrap.classList.toggle('hidden', !isCustom);
+            if (isCustom) customTeacherInput.focus();
+            updatePaper();
+        }
+
+        /* Cập nhật nội dung trực tiếp lên tờ Note */
+        function updatePaper() {
+            paperSubject.textContent = subjectSelect.value;
+
+            if (teacherSelect.value === 'custom') {
+                const name = customTeacherInput.value.trim();
+                paperTeacher.textContent = name || '(Chưa nhập tên)';
+            } else {
+                paperTeacher.textContent = teacherSelect.value;
+            }
+
+            const note = noteInput.value.trim();
+            paperNote.textContent = note || 'Cứu tôi khỏi deadline này...';
+        }
+
+        /* Mục 1: Dán ảnh lên góc tờ Note */
+        function handlePaperImageUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                paperAttachment.src = e.target.result;
+                paperImgWrap.classList.remove('hidden');
+                showToast('Đã dán ảnh lên tờ Note!');
+            };
+            reader.readAsDataURL(file);
+        }
+
+        /* Xóa ảnh khỏi tờ Note */
+        function removePaperImage(event) {
+            if (event) event.stopPropagation();
+            paperAttachment.src = '';
+            paperImgWrap.classList.add('hidden');
+            document.getElementById('paperUploader').value = '';
+            showToast('Đã xóa ảnh khỏi tờ Note');
+        }
+
+        /* Tải nguyên cả cụm nhân vật + tờ giấy DEADLINE NOTE (nền ngoài trong suốt) về làm Sticker */
+        function downloadSticker() {
+            if (typeof html2canvas === 'undefined') {
+                showToast('Đang tải công cụ chụp sticker, vui lòng thử lại sau 1 giây!');
+                return;
+            }
+
+            // Tạm tắt hiệu ứng rung để chụp cho sắc nét, không bị lệch
+            const prevShake = currentLevel;
+            dogStage.classList.remove('shake-mild', 'shake-medium', 'shake-nat');
+            dogStage.classList.add('shake-off');
+
+            // Tạm ẩn nút xóa (X) trên ảnh đính kèm để sticker sạch đẹp
+            const removeBtn = paperImgWrap ? paperImgWrap.querySelector('button') : null;
+            if (removeBtn) removeBtn.style.visibility = 'hidden';
+
+            html2canvas(dogStage, {
+                backgroundColor: null,
+                scale: 2,
+                useCORS: true,
+                allowTaint: true,
+                logging: false
+            }).then(canvas => {
+                // Khôi phục lại trạng thái rung & nút xóa
+                if (removeBtn) removeBtn.style.visibility = '';
+                dogStage.classList.remove('shake-off');
+                dogStage.classList.add('shake-' + prevShake);
+
+                const link = document.createElement('a');
+                link.download = 'sticker-may-nhai-deadline.png';
+                link.href = canvas.toDataURL('image/png');
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('Đã tải về Sticker nguyên cụm!');
+            }).catch(err => {
+                if (removeBtn) removeBtn.style.visibility = '';
+                dogStage.classList.remove('shake-off');
+                dogStage.classList.add('shake-' + prevShake);
+                console.warn('Sticker export error:', err);
+                showToast('Lỗi xuất ảnh, bạn thử tự upload ảnh ở Mục 2 rồi tải lại nhé!');
+            });
+        }
+
+        /* =========================================================
+           ÂM THANH RUNG VUI NHỘN (WEB AUDIO API)
+           ========================================================= */
+        function toggleSound() {
+            soundOn = !soundOn;
+            btnSound.textContent = soundOn ? '🔊 Âm thanh: BẬT' : '🔇 Âm thanh: TẮT';
+            btnSound.className = soundOn
+                ? 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-sky-100 border border-sky-300 text-sky-800 hover:bg-sky-200/70 transition cursor-pointer'
+                : 'inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white border border-slate-200 text-slate-700 hover:bg-sky-50 hover:border-sky-300 hover:text-sky-700 transition cursor-pointer';
+
+            if (soundOn) {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === 'suspended') audioCtx.resume();
+                showToast('Đã bật âm thanh rung!');
+            }
+            updateSound();
+        }
+
+        function stopSound() {
+            if (soundTimer) {
+                clearInterval(soundTimer);
+                soundTimer = null;
+            }
+        }
+
+        function playBeep(freq, duration, type, volume) {
+            if (!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+                gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + duration);
+            } catch (err) {
+                console.warn('Audio error:', err);
+            }
+        }
+
+        function updateSound() {
+            stopSound();
+            if (!soundOn || currentLevel === 'off') return;
+
+            if (currentLevel === 'mild') {
+                soundTimer = setInterval(() => playBeep(280, 0.08, 'sine', 0.06), 550);
+            } else if (currentLevel === 'medium') {
+                soundTimer = setInterval(() => playBeep(140, 0.09, 'triangle', 0.1), 210);
+            } else if (currentLevel === 'nat') {
+                soundTimer = setInterval(() => {
+                    const randFreq = 65 + Math.random() * 75;
+                    playBeep(randFreq, 0.06, 'sawtooth', 0.12);
+                }, 65);
+            }
+        }
+    </script>
+</body>
+</html>
